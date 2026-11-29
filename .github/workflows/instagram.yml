@@ -1,0 +1,35 @@
+name: Instagram alternate-day post
+
+on:
+  schedule:
+    - cron: "30 4 * * *"
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Post now (1 = yes)"
+        default: "0"
+
+permissions:
+  contents: write
+
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Post to Instagram
+        env:
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+          IMAGE_BASE_URL: https://raw.githubusercontent.com/${{ github.repository }}/${{ github.ref_name }}/instagram-autopost/posts
+          FORCE: ${{ github.event.inputs.force }}
+        run: python instagram-autopost/post.py
+      - name: Save state
+        run: |
+          git config user.name "instagram-bot"
+          git config user.email "bot@users.noreply.github.com"
+          git add instagram-autopost/state.json 2>/dev/null || true
+          git diff --cached --quiet || (git commit -m "Update Instagram post state" && git push)
